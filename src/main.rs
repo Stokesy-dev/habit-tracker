@@ -65,7 +65,7 @@ fn app() -> impl IntoView {
     view! {
     <main class:dark=move||dark.get()><div class="wrap">
     <header><button class="brand" on:click=move |_|home()>"little by little"<em>"."</em></button>
-    <nav><button aria-label="Toggle theme" on:click=move |_|{dark.update(|d|*d=!*d);let _=window().local_storage().unwrap().unwrap().set_item("little.theme",if dark.get_untracked(){"dark"}else{"light"});}>{move||if dark.get(){"☀"}else{"☾"}}</button>
+    <nav><button aria-label="Toggle theme" on:click=move |_|{dark.update(|d|*d = !*d);let _=window().local_storage().unwrap().unwrap().set_item("little.theme",if dark.get_untracked(){"dark"}else{"light"});}>{move||if dark.get(){"☀"}else{"☾"}}</button>
     <Show when=move||s.loaded()><button on:click=move |_|{if settings.get_untracked(){home()}else{settings.set(true)}}>{move||if settings.get(){"Done"}else{"Settings"}}</button></Show></nav></header>
     <Show when=move||s.user.get().is_empty()>
     <form on:submit=move|e|{e.prevent_default();auth("signInWithPassword")}>
@@ -137,7 +137,7 @@ fn graph(
         let (k, n) = a.count(d, id);
         let tip = format!("{} · {k}/{n} · {}%", date(d).format("%d %b %Y"), pct(k, n));
         let month=(date(d).day()==1).then(||view!{<span style=format!("grid-area:1/{col}")>{date(d).format("%b").to_string()}</span>});
-        cells.push(view!{ {month}<button class="cell" class:today=d==now title=tip.clone() aria-label=tip disabled={d>now}
+        cells.push(view!{ {month}<button class="cell" class:today={d==now} title=tip.clone() aria-label=tip disabled={d>now}
 style=format!("grid-area:{row}/{col};background:{}",color(k,n))
 on:click=move |_|{selected.set(Some(d));detail.set(String::new());window().scroll_to_with_x_and_y(0.,0.);}></button>});
     }
@@ -154,14 +154,14 @@ fn edit(s: Store, home: impl Fn() + Copy + 'static) -> impl IntoView {
     };
     let add = create_node_ref::<html::Input>();
     view! {<h1>"Settings"</h1><section>
-    <label>"Daily goal "{p.goal}" of "{p.base}" proportionally"<input type="number" min="1" max=n prop:value=(p.goal*n).div_ceil(p.base) on:change=move|e|if let Ok(v)=event_target_value(&e).parse::<usize>(){change(&|p|{p.goal=v.clamp(1,n);p.base=n})}/></label>
+    <label>"Daily goal "{p.goal}" of "{p.base}" proportionally"<input type="number" min="1" max=n prop:value=(p.goal*n).div_ceil(p.base) on:change=move|e|{if let Ok(v)=event_target_value(&e).parse::<usize>(){change(&|p|{p.goal=v.clamp(1,n);p.base=n})}}/></label>
     <p>{format!("Complete at least {} of {n} habits. Changes apply from today.",(p.goal*n).div_ceil(p.base))}</p>
     {p.habits.into_iter().enumerate().map(|(i,h)|view!{
     <div class="edit"><input aria-label="Habit" prop:value=h.name on:change=move|e|{let v=event_target_value(&e);if !v.trim().is_empty(){change(&|p|p.habits[i].name=v.trim().into())}}/>
     <input aria-label="Target" placeholder="Target" prop:value=h.target on:change=move|e|change(&|p|p.habits[i].target=event_target_value(&e))/>
-    <button disabled=i==0 on:click=move |_|change(&|p|p.habits.swap(i,i-1))>"↑"</button>
-    <button disabled=i+1==n on:click=move |_|change(&|p|p.habits.swap(i,i+1))>"↓"</button>
-    <button disabled=n==1 on:click=move |_|change(&|p|{p.habits.remove(i);})>"Archive"</button></div>}).collect_view()}
+    <button disabled={i==0} on:click=move |_|change(&|p|p.habits.swap(i,i-1))>"↑"</button>
+    <button disabled={i+1==n} on:click=move |_|change(&|p|p.habits.swap(i,i+1))>"↓"</button>
+    <button disabled={n==1} on:click=move |_|change(&|p|{p.habits.remove(i);})>"Archive"</button></div>}).collect_view()}
     <div class="line"><input node_ref=add placeholder="New habit"/><button class="primary" on:click=move |_|{let name=add.get().unwrap().value();if !name.trim().is_empty(){change(&|p|p.habits.push(Habit{id:format!("{}-{}",js_sys::Date::now(),js_sys::Math::random()),name:name.trim().into(),target:String::new()}))}}>"Add"</button></div>
     <button disabled=move||{s.status.get()!="Synced"} on:click=move |_|spawn_local(async move{if transport("signOut",json!({"scope":"local"}).to_string()).await.is_ok(){home();s.status.set(String::new())}})>"Sign out"</button>
     </section>}
