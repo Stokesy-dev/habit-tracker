@@ -40,9 +40,9 @@ impl Store {
                 if !s.user.get_untracked().is_empty() {
                     let _ = local().remove_item(&format!("{}.cache", s.key()));
                 }
-                s.user.set(id);
-                s.data.set(Data::default());
                 s.ready.set(false);
+                s.data.set(Data::default());
+                s.user.set(id);
                 s.queue.set(
                     local()
                         .get_item(&s.key())

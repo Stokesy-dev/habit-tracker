@@ -5,6 +5,7 @@ use crate::{core::*, model::*, sync::*};
 use chrono::{Datelike, Duration, NaiveDate};
 use leptos::*;
 use serde_json::json;
+use wasm_bindgen::JsCast;
 fn today() -> i32 {
     ist((js_sys::Date::now() / 1000.) as i64)
 }
@@ -56,65 +57,70 @@ fn app() -> impl IntoView {
             .unwrap()
             .map(|v| v == "dark")
             .unwrap_or_else(|| {
-                js_sys::eval("matchMedia('(prefers-color-scheme:dark)').matches")
+                window()
+                    .match_media("(prefers-color-scheme: dark)")
                     .ok()
-                    .and_then(|x| x.as_bool())
+                    .flatten()
+                    .map(|m| m.matches())
                     .unwrap_or(false)
             }),
     );
     view! {
-    <main class:dark=move||dark.get()><div class="wrap">
-    <header><button class="brand" on:click=move |_|home()>"little by little"<em>"."</em></button>
-    <nav><button aria-label="Toggle theme" on:click=move |_|{dark.update(|d|*d = !*d);let _=window().local_storage().unwrap().unwrap().set_item("little.theme",if dark.get_untracked(){"dark"}else{"light"});}>{move||if dark.get(){"☀"}else{"☾"}}</button>
-    <Show when=move||s.loaded()><button on:click=move |_|{if settings.get_untracked(){home()}else{settings.set(true)}}>{move||if settings.get(){"Done"}else{"Settings"}}</button></Show></nav></header>
-    <Show when=move||s.user.get().is_empty()>
-    <form on:submit=move|e|{e.prevent_default();auth("signInWithPassword")}>
-    <small>"DAILY HABITS"</small><h1>"Welcome back"</h1>
-    <label>"Email"<input node_ref=email type="email" autocomplete="email" required/></label>
-    <label>"Password"<input node_ref=password type="password" autocomplete="current-password" required/></label>
-    <button class="primary">"Sign in"</button><button type="button" on:click=move |_|auth("signUp")>"Create account"</button><p>{move||s.status.get()}</p>
-    </form></Show>
-    <Show when=move||!s.user.get().is_empty()>
-    <button class="status" on:click=move |_|s.refresh()>{move||s.status.get()}</button>
-    {move||if !s.loaded(){().into_view()}else if settings.get(){edit(s,home).into_view()}else{
-    let a=s.data.get();let now=s.now.get();let day=selected.get().unwrap_or(now);let id=detail.get();
-    let start=*a.plans.keys().next().unwrap();
-    let stats=a.stats(start,now,&id);
-    let (k,n)=a.count(day,"");
-    let title=a.plans.values().rev().flat_map(|p|&p.habits).find(|h|h.id==id).map(|h|h.name.clone());
-    let mut items=vec![];
-    if let Some(plan)=a.plan(day){
-    for h in &plan.habits{
-    let key=h.id.clone();let name=key.clone();let checked=a.checks.contains(&(day,key.clone()));
-    items.push(view!{<div class="row" class:checked=checked>
-    <label class="box"><input aria-label=h.name.clone() type="checkbox" prop:checked=checked on:change=move |ev|s.write(json!({"day":day,"habit":key,"done":event_target_checked(&ev)}))/></label>
-    <button class="name" on:click=move |_|detail.set(name.clone())>{h.name.clone()}</button><span>{h.target.clone()}</span></div>});
-    }}
-    let week=a.stats(now-date(now).weekday().num_days_from_monday() as i32,now,"");
-    let month=a.stats(now-date(now).day0() as i32,now,"");
-    let individual=title.is_some();
-    let graph=graph(&a,now,year.get(),&id,selected,detail);
-    view!{
-    <div class="heading"><div><small>{if individual{"HABIT"}else if day==now{"TODAY"}else{"HISTORY"}}</small>
-    <h1>{title.unwrap_or_else(||date(day).format("%A, %-d %B %Y").to_string())}</h1></div>
-    {(individual||day!=now).then(||view!{<button on:click=move |_|home()>"Back to today"</button>})}</div>
-    <div class="columns">
-    {(!individual).then(||view!{<section class="list">
-    <div class="line"><b>{format!("{k} of {n} completed")}</b><strong>{format!("{}%",pct(k,n))}</strong></div>
-    <progress max="100" value=pct(k,n)></progress>{items}
-    {(n==0).then_some("Tracking hadn’t started yet.")}
-    </section>})}
-    <section class="stats">
-    {metric("Current streak",stats.current," days")}
-    {metric("Longest streak",stats.best," days")}
-    {metric(if individual{"Completed"}else{"Perfect days"},stats.perfect," days")}
-    {if individual{metric("Completion",pct(stats.done,stats.total),"%").into_view()}else{view!{<div class="period">{metric("This week",pct(week.done,week.total),"%")}{metric("This month",pct(month.done,month.total),"%")}</div>}.into_view()}}
-    </section></div>
-    <section class="activity"><div class="line"><b>"Activity"</b><nav><button aria-label="Previous year" on:click=move |_|year.update(|y|*y-=1)>"‹"</button>{year.get()}<button aria-label="Next year" disabled={year.get()>=date(now).year()} on:click=move |_|year.update(|y|*y+=1)>"›"</button></nav></div>
-    {graph}<div class="legend">"Less"{COLORS.into_iter().map(|c|view!{<i style:background=c></i>}).collect_view()}"More"</div></section>
-    }.into_view()
-    }}
-    </Show></div></main>}
+        <main class:dark=move||dark.get()><div class="wrap">
+        <header><button class="brand" on:click=move |_|home()>"little by little"<em>"."</em></button>
+        <nav><button aria-label="Toggle theme" on:click=move |_|{dark.update(|d|*d = !*d);let _=window().local_storage().unwrap().unwrap().set_item("little.theme",if dark.get_untracked(){"dark"}else{"light"});}>{move||if dark.get(){"☀"}else{"☾"}}</button>
+        <Show when=move||s.loaded()><button on:click=move |_|{if settings.get_untracked(){home()}else{settings.set(true)}}>{move||if settings.get(){"Done"}else{"Settings"}}</button></Show></nav></header>
+        <Show when=move||s.user.get().is_empty()>
+        <form on:submit=move|e|{e.prevent_default();auth("signInWithPassword")}>
+        <small>"DAILY HABITS"</small><h1>"Welcome back"</h1>
+        <label>"Email"<input node_ref=email type="email" autocomplete="email" required/></label>
+        <label>"Password"<input node_ref=password type="password" autocomplete="current-password" required/></label>
+        <button class="primary">"Sign in"</button><button type="button" on:click=move |_|auth("signUp")>"Create account"</button><p>{move||s.status.get()}</p>
+        </form></Show>
+        <Show when=move||!s.user.get().is_empty()>
+        <button class="status" on:click=move |_|s.refresh()>{move||s.status.get()}</button>
+        {move||if !s.loaded(){().into_view()}else if settings.get(){edit(s,home).into_view()}else{
+        let a=s.data.get();let now=s.now.get();let day=selected.get().unwrap_or(now);let id=detail.get();
+        let start=*a.plans.keys().next().unwrap();
+        let stats=a.stats(start,now,&id);
+        let (k,n)=a.count(day,"");
+        let title=a.plans.values().rev().flat_map(|p|&p.habits).find(|h|h.id==id).map(|h|h.name.clone());
+        let mut items=vec![];
+        if let Some(plan)=a.plan(day){
+        for h in &plan.habits{
+        let key=h.id.clone();let name=key.clone();let checked=a.checks.contains(&(day,key.clone()));
+        items.push(view!{<div class="row" class:checked=checked>
+        <label class="box"><input aria-label=h.name.clone() type="checkbox" prop:checked=checked on:change=move |ev|s.write(json!({"day":day,"habit":key,"done":event_target_checked(&ev)}))/></label>
+        <button class="name" on:click=move |_|detail.set(name.clone())>{h.name.clone()}</button><span>{h.target.clone()}</span></div>});
+        }}
+        let week=a.stats(now-date(now).weekday().num_days_from_monday() as i32,now,"");
+        let month=a.stats(now-date(now).day0() as i32,now,"");
+        let individual=title.is_some();
+        let graph=graph(&a,now,year.get(),&id,selected,detail);
+    if year.get()==date(now).year(){request_animation_frame(move||{
+    if let Ok(Some(el))=document().query_selector(".today"){if let Some(parent)=el.parent_element().and_then(|p|p.parent_element()){if let Ok(el)=el.dyn_into::<web_sys::HtmlElement>(){parent.set_scroll_left(el.offset_left()-parent.client_width()/2)}}}
+    });}
+        view!{
+        <div class="heading"><div><small>{if individual{"HABIT"}else if day==now{"TODAY"}else{"HISTORY"}}</small>
+        <h1>{title.unwrap_or_else(||date(day).format("%A, %-d %B %Y").to_string())}</h1></div>
+        {(individual||day!=now).then(||view!{<button on:click=move |_|home()>"Back to today"</button>})}</div>
+        <div class="columns">
+        {(!individual).then(||view!{<section class="list">
+        <div class="line"><b>{format!("{k} of {n} completed")}</b><strong>{format!("{}%",pct(k,n))}</strong></div>
+        <progress max="100" value=pct(k,n)></progress>{items}
+        {(n==0).then_some("Tracking hadn’t started yet.")}
+        </section>})}
+        <section class="stats">
+        {metric("Current streak",stats.current," days")}
+        {metric("Longest streak",stats.best," days")}
+        {metric(if individual{"Completed"}else{"Perfect days"},stats.perfect," days")}
+        {if individual{metric("Completion",pct(stats.done,stats.total),"%").into_view()}else{view!{<div class="period">{metric("This week",pct(week.done,week.total),"%")}{metric("This month",pct(month.done,month.total),"%")}</div>}.into_view()}}
+        </section></div>
+        <section class="activity"><div class="line"><b>"Activity"</b><nav><button aria-label="Previous year" on:click=move |_|year.update(|y|*y-=1)>"‹"</button>{year.get()}<button aria-label="Next year" disabled={year.get()>=date(now).year()} on:click=move |_|year.update(|y|*y+=1)>"›"</button></nav></div>
+        {graph}<div class="legend">"Less"{COLORS.into_iter().map(|c|view!{<i style:background=c></i>}).collect_view()}"More"</div></section>
+        }.into_view()
+        }}
+        </Show></div></main>}
 }
 fn metric(label: &'static str, value: usize, unit: &'static str) -> impl IntoView {
     view! {<div class="metric"><span>{label}</span><b>{value}{unit}</b></div>}
