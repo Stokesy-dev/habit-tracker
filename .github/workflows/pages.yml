@@ -1,0 +1,51 @@
+name: Pages
+on:
+  push:
+    branches: [main, tracker]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@trunk
+      - run: cargo fmt --check && cargo clippy --target wasm32-unknown-unknown && cargo test
+      - run: trunk build --release --public-url /habit-tracker/
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+      - name: Bundle Supabase and cache hashed assets
+        run: |
+          cd dist
+          curl -fsSL --retry 3 https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js -o supabase.js
+          sed -i 's|https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js|./supabase.js|g' index.html
+          python3 - <<'PY'
+          import pathlib,json
+          worker=pathlib.Path('sw.js')
+          assets=[str(p) for p in pathlib.Path('.').rglob('*') if p.suffix in ('.css','.js','.wasm') and p!=worker]
+          worker.write_text(worker.read_text().replace("['./','bridge.js',","['./',..."+json.dumps(assets)+","))
+          PY
+      - uses: actions/configure-pages@v5
+        if: github.ref == 'refs/heads/main'
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
