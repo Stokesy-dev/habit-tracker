@@ -1,13 +1,13 @@
 use crate::core::*;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
 pub struct Habit {
     pub id: String,
     pub name: String,
     pub target: String,
 }
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
 pub struct Plan {
     pub habits: Vec<Habit>,
     pub goal: usize,
@@ -37,7 +37,7 @@ impl Default for Plan {
         }
     }
 }
-#[derive(Clone, Default, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct Data {
     pub plans: BTreeMap<i32, Plan>,
     pub checks: BTreeSet<(i32, String)>,

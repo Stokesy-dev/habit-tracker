@@ -37,6 +37,9 @@ impl Store {
         };
         let cb = Closure::<dyn Fn(String)>::new(move |id: String| {
             if id != s.user.get_untracked() {
+                if !s.user.get_untracked().is_empty() {
+                    let _ = local().remove_item(&format!("{}.cache", s.key()));
+                }
                 s.user.set(id);
                 s.data.set(Data::default());
                 s.ready.set(false);
@@ -48,6 +51,18 @@ impl Store {
                         .and_then(|x| serde_json::from_str(&x).ok())
                         .unwrap_or_default(),
                 );
+                if let Some(mut cache) = local()
+                    .get_item(&format!("{}.cache", s.key()))
+                    .ok()
+                    .flatten()
+                    .and_then(|raw| serde_json::from_str::<Data>(&raw).ok())
+                {
+                    for op in s.queue.get_untracked() {
+                        cache.apply(&op)
+                    }
+                    s.data.set(cache);
+                    s.ready.set(true);
+                }
             }
             if s.user.get_untracked().is_empty() {
                 if s.status.get_untracked() == "Connecting…" {
@@ -86,7 +101,9 @@ impl Store {
         self.refresh()
     }
     pub fn refresh(self) {
-        self.now.set(today());
+        if self.now.get_untracked() != today() {
+            self.now.set(today());
+        }
         if self.busy.get_untracked() {
             self.again.set(true);
             return;
@@ -145,8 +162,13 @@ impl Store {
         if data.plans.is_empty() {
             self.write(json!({"day":today(),"kind":"init","plan":Plan::default()}));
         } else {
-            self.data.set(data);
-            self.ready.set(true)
+            let _ = local().set_item(&format!("{}.cache", self.key()), &json!(data).to_string());
+            if self.data.with_untracked(|a| a != &data) {
+                self.data.set(data);
+            }
+            if !self.ready.get_untracked() {
+                self.ready.set(true)
+            }
         }
         Ok(())
     }

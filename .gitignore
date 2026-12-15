@@ -1,0 +1,7 @@
+.env
+/target
+/dist
+/work
+/outputs
+graphify-out/
+.DS_Store
